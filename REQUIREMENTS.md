@@ -1,0 +1,16 @@
+# Implementation checklist
+- [x] P1 Architecture, schema, API mapping, project skeleton, /api/health
+- [x] P2 Config validation, SQLAlchemy models, Alembic migration, database tests on real PostgreSQL
+- [x] P3 Signup, login, bcrypt (72-byte limit), JWT expiry, roles, admin bootstrap, /me
+- [x] P4 Scoring engine (extras, free hit, strike, innings, game restart), simulator, locks, /simulate
+- [x] P5 /balls, WebSocket hub, replay handoff, heartbeat, cleanup
+- [x] P6 Predictions, locking, scoring, leaderboard, ties
+- [x] P7 Chat, history, 5 per 10 s, size limit, moderation (fail closed)
+- [x] P8 Commentary worker, retries, rate limits, Ask the Match
+- [x] P9 Ten pages; loading, empty, error, disconnected states; responsive
+- [x] P10 Integration and frontend tests
+- [ ] P11 Deploy to Render, Vercel, Neon (files ready; 50-client load test passed locally only)
+- [ ] Live Gemini check with a real key
+- [x] P12 README, screenshots, troubleshooting
+- [ ] Optional: Redis Pub/Sub
+- [ ] Bonus (only after all above): push, PWA, offline scorecard, voice, innings summary
