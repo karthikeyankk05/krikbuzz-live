@@ -1,68 +1,93 @@
-# Krikbuzz Live
+# RapL Learning Dashboard – Fresher Web Developer Assignment
 
-A real-time cricket match centre with an always-running demo T20 match (fictional teams).
+## Overview
+This is a small Angular-based Learning Dashboard created for the RapL Fresher Web Developer problem statement. It demonstrates Angular fundamentals, component structure, forms, data handling, responsive UI, debugging and maintainable code.
 
-![Live match centre](docs/screenshots/live.png)
+## Core Features
+- Dashboard: total, completed, in-progress and not-started course counts
+- Course List: name, description, status, duration, search, status filter and name sorting
+- Course Details: course information, duration, lessons, status and Start/Continue action
+- Add Course: validated form for course name, description, duration, lessons and status
+- Responsive desktop, tablet and mobile layout
+- Local storage for course data persistence
 
-| Landing | Mobile |
-|---------|--------|
-| ![Landing](docs/screenshots/landing.png) | ![Mobile](docs/screenshots/mobile.png) |
+## Approach
+The application is intentionally simple and focused on the stated requirements. Standalone Angular components are used for the main screens. A shared `CourseService` handles course data so components remain focused on presentation and interaction.
 
-## Features
-- Ball-by-ball simulator (every 2.5 s), stored in PostgreSQL before broadcast
-- WebSocket feed with replay after reconnect, no gaps or duplicates
-- Next-over predictions and leaderboard
-- Moderated fan chat (fails closed)
-- AI commentary and Ask the Match, grounded in database facts
-- JWT login with fan and admin roles
+Flow:
+1. The service provides course data.
+2. Dashboard calculates course counts.
+3. Course List applies search, status filtering and name sorting.
+4. Course Details loads a course using its route parameter.
+5. Starting a course changes its status to `In Progress`.
+6. Add Course validates and stores a new course.
+7. Local storage preserves changes after refresh.
 
-- Innings summary with three highlights
-- Wicket push notifications, installable app with offline scorecard, voice questions
-- Optional Redis for two or more instances
+## Project Structure
+```text
+src/
+└── app/
+    ├── components/
+    │   ├── dashboard/
+    │   ├── course-list/
+    │   ├── course-details/
+    │   └── add-course/
+    ├── models/
+    │   └── course.model.ts
+    ├── services/
+    │   └── course.ts
+    ├── app.ts
+    ├── app.html
+    ├── app.css
+    ├── app.routes.ts
+    └── app.config.ts
+```
 
-## Run the backend (Python 3.12, PostgreSQL 16+ or Neon)
-    cd backend
-    python3.12 -m venv .venv
-    source .venv/bin/activate        # Windows: py -3.12 -m venv .venv ; .venv\Scripts\activate
-    pip install -r requirements-dev.txt
-    cp .env.example .env             # Windows: copy .env.example .env
-    # edit .env
-    alembic upgrade head
-    uvicorn app.main:app --reload
+## Important Decisions
+- **Shared Course Service:** keeps course data in one place and makes a future API replacement easier.
+- **Mock data:** the problem statement explicitly allows mock data instead of a backend.
+- **Reactive forms:** used for validation on Add Course.
+- **Local storage:** preserves course additions and status changes without a backend.
+- **Simple UI:** clean, practical corporate styling instead of excessive visual effects.
 
-## Run the frontend (Node 22.22.2+)
-    cd frontend
-    npm install
-    cp .env.example .env
-    npm run dev                      # http://localhost:5173
+## Routing
+- `/dashboard`
+- `/courses`
+- `/courses/:id`
+- `/add-course`
 
-## Test
-    cd backend
-    export TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/krikbuzz_test   # tables are DROPPED
-    python -m pytest -rs
-    cd ../frontend && npm test && npm run build
+The default route redirects to `/dashboard`.
 
-## Environment variables
-| Name | Meaning | Default |
-|------|---------|---------|
-| DATABASE_URL | App database (Neon pooled URL) | required |
-| DIRECT_DATABASE_URL | Unpooled URL for migrations and the simulator lock | DATABASE_URL |
-| JWT_SECRET | 32+ random characters | required |
-| JWT_EXPIRE_MINUTES | Token lifetime | 1440 |
-| ADMIN_EMAIL, ADMIN_PASSWORD | First admin (password 12+) | none |
-| ALLOWED_ORIGINS | Frontend origins, comma separated | http://localhost:5173 |
-| SIMULATOR_ENABLED, TICK_SECONDS | Simulator switch and speed (max 3) | true, 2.5 |
-| GEMINI_API_KEY, GEMINI_MODEL | AI access | none, gemini-3.5-flash-lite |
-| AI_DAILY_COMMENTARY_BUDGET | Commentary requests per day, spread evenly | 300 |
-| AI_DAILY_SUMMARY_BUDGET | AI summaries per day, spread evenly | 100 |
-| REDIS_URL | Needed only for 2+ instances | none |
-| VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY | Wicket notifications (`python scripts/make_vapid_keys.py`) | none |
-| VAPID_SUBJECT | `mailto:` contact sent to push services | mailto:admin@example.com |
-| VITE_API_URL | Frontend: backend URL (public, no secrets) | http://localhost:8000 |
+## Debugging Challenge
+`RapL_Debugging_Challenge_Response.docx` contains the debugging response. The approach starts with reproduction and then checks browser/UI behavior, console errors, network/API activity, application code and user/account/course conditions.
 
-Without a Gemini key: template commentary, database-only answers, and chat is refused.
+## WordPress Challenge
+`RapL_WordPress_Challenge_Response.docx` contains the WordPress response covering page creation, responsive design, images, avoiding regressions, testing and publishing.
 
-## Documents
-[Architecture](ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [API](docs/API.md) ·
-[Database](docs/DATABASE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) ·
-[Analysis](docs/ANALYSIS.md) · [Checklist](REQUIREMENTS.md) · [Test plan](TEST_PLAN.md)
+The WordPress task is treated separately from the Angular application. The problem statement does not require a technical Angular-to-RapL-Genie integration.
+
+## Future Improvements
+- Connect the service to a real backend API
+- Add proper authentication and role-based access
+- Add automated tests
+- Add API loading/error states
+- Add pagination for large course lists
+- Improve accessibility testing
+- Model detailed course progress instead of only status
+
+## Running the Project
+```bash
+npm install
+ng serve
+```
+
+For a production build:
+```bash
+ng build
+```
+
+## Submission Contents
+- Angular source code
+- `README.md`
+- `RapL_Debugging_Challenge_Response.docx`
+- `RapL_WordPress_Challenge_Response.docx`
