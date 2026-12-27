@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { AskPanel, Chat, Leaderboard, PredictionPanel } from '../components/fan'
-import { Commentary, ScoreHeader } from '../components/match'
+import { Commentary, InningsSummary, ScoreHeader } from '../components/match'
 import { Card, Empty, ErrorNote, Loading } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../services/api'
 
 const Page = ({ children }: { children: React.ReactNode }) => <div className="mx-auto max-w-2xl space-y-4">{children}</div>
 
-export const CommentaryPage = () => <Page><ScoreHeader /><Commentary /></Page>
+export const CommentaryPage = () => <Page><ScoreHeader /><InningsSummary /><Commentary /></Page>
 export const LeaderboardPage = () => <Page><Leaderboard /></Page>
 export const ChatPage = () => <Page><ScoreHeader /><Chat /></Page>
 export const AskPage = () => <Page><ScoreHeader /><AskPanel /></Page>

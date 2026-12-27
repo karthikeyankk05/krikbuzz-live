@@ -32,3 +32,8 @@ export type PredictionRow = {
 }
 
 export type FeedStatus = 'connecting' | 'live' | 'disconnected'
+
+export type Summary = {
+  game: number; innings: number; batting_team: string; runs: number; wickets: number; overs: string
+  highlights: string[]; source: 'gemini' | 'template'
+}

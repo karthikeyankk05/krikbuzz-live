@@ -1,4 +1,4 @@
-import type { Ball, ChatMessage, LeaderRow, PredictionRow, Scorecard, User } from '../types'
+import type { Ball, ChatMessage, LeaderRow, PredictionRow, Scorecard, Summary, User } from '../types'
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
 export const WS_URL = API_URL.replace(/^http/, 'ws')
@@ -61,5 +61,9 @@ export const api = {
   predict: (innings: number, over: number, bucket: string) =>
     request(`${match}/predictions`, { innings, over, bucket }),
   ask: (question: string) => request<{ answer: string }>(`${match}/ask`, { question }),
+  summaries: () => request<{ summaries: Summary[] }>(`${match}/summaries`),
+  pushKey: () => request<{ key: string | null }>('/api/push/key'),
+  subscribe: (sub: unknown) => request('/api/push/subscribe', sub),
+  unsubscribe: (endpoint: string) => request('/api/push/unsubscribe', { endpoint }),
   simulate: (count: number) => request<{ balls: Ball[] }>(`${match}/simulate`, { count }),
 }

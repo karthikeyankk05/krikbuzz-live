@@ -30,3 +30,6 @@ Limits: login/signup 20 per minute per address, login 10 per minute per account,
 
 WebSocket messages: `ball` `{type,seq,ball}`, `commentary` `{type,seq,text,source}`,
 `chat` `{type,message}`, `ping`.
+
+Added endpoints: `GET /api/matches/{id}/summaries`, `GET /api/push/key`,
+`POST /api/push/subscribe` and `/unsubscribe` (login required). WebSocket also sends `summary`.

@@ -90,20 +90,44 @@ def test_ask_answers_from_database_and_rejects_invented_numbers(client, fan, mon
     assert "250" not in ask("What is the score?")
 
 
-def test_commentary_uses_template_without_a_key_and_rejects_invention(client, monkeypatch):
-    bowl(1, Outcome(runs_bat=4))
-    assert commentary.process_batch()[0]["source"] == "template"
+def use_fake_key(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "fake")
     commentary.get_settings.cache_clear()
-    bowl(6)
+    commentary.pacer.last = None
+
+
+def stored():
+    with get_session_factory()() as db:
+        return [(r.status, r.source, r.attempts, r.text) for r in db.query(AICommentary)]
+
+
+def test_every_ball_has_a_line_at_once_and_invented_numbers_are_rejected(client, monkeypatch):
+    bowl(6, Outcome(runs_bat=4))
+    assert all(source == "template" and text for _, source, _, text in stored())
+    use_fake_key(monkeypatch)
     monkeypatch.setattr(gemini, "generate_json", lambda i, d, **k: [
         {"seq": x["seq"], "text": "His 99th fifty!"} for x in d["deliveries"]])
-    assert {m["source"] for m in commentary.process_batch()} == {"template"}
+    assert commentary.process_batch() == []
+    assert {(s, src) for s, src, _, _ in stored()} == {("done", "template")}
+
+
+def test_ai_lines_replace_templates_and_requests_are_paced(client, monkeypatch):
+    use_fake_key(monkeypatch)
+    calls = []
+
+    def reply(instruction, data, **kwargs):
+        calls.append(len(data["deliveries"]))
+        return [{"seq": x["seq"], "text": "A boundary!"} for x in data["deliveries"]]
+
+    monkeypatch.setattr(gemini, "generate_json", reply)
+    bowl(6, Outcome(runs_bat=4))
+    assert {m["source"] for m in commentary.process_batch()} == {"gemini"}
+    bowl(6, Outcome(runs_bat=4))
+    assert commentary.process_batch() == [] and calls == [6]
 
 
 def test_commentary_retries_transient_errors(client, monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "fake")
-    commentary.get_settings.cache_clear()
+    use_fake_key(monkeypatch)
     bowl(6)
 
     def limited(*a, **k):
@@ -111,5 +135,4 @@ def test_commentary_retries_transient_errors(client, monkeypatch):
 
     monkeypatch.setattr(gemini, "generate_json", limited)
     assert commentary.process_batch() == []
-    with get_session_factory()() as db:
-        assert {(r.status, r.attempts) for r in db.query(AICommentary)} == {("pending", 1)}
+    assert {(s, a) for s, _, a, _ in stored()} == {("pending", 1)}

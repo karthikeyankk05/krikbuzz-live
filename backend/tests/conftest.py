@@ -57,6 +57,7 @@ def app_env(engine, database_url, monkeypatch):
     from app.core import ratelimit
     from app.core.config import get_settings
     from app.database import connection
+    from app.websocket import bus
 
     def clean():
         with engine.begin() as c:
@@ -67,12 +68,14 @@ def app_env(engine, database_url, monkeypatch):
     for name, value in {
         "DATABASE_URL": database_url, "DIRECT_DATABASE_URL": database_url,
         "JWT_SECRET": "test-secret-" * 4, "ADMIN_EMAIL": "admin@example.com",
-        "ADMIN_PASSWORD": "admin-password-123", "SIMULATOR_ENABLED": "false", "GEMINI_API_KEY": "",
+        "ADMIN_PASSWORD": "admin-password-123", "SIMULATOR_ENABLED": "false", "GEMINI_API_KEY": "", "REDIS_URL": "",
+        "VAPID_PUBLIC_KEY": "", "VAPID_PRIVATE_KEY": "",
     }.items():
         monkeypatch.setenv(name, value)
     for cached in (get_settings, connection.get_engine, connection.get_session_factory):
         cached.cache_clear()
     ratelimit.reset()
+    bus.client.cache_clear()
     clean()
     yield
     connection.get_engine().dispose()

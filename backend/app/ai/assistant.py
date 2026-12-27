@@ -9,7 +9,7 @@ from app.ai import gemini
 from app.ai.grounding import numbers_are_grounded
 from app.models import Ball, Innings, Match
 from app.services.matches import innings_card
-from app.simulator.engine import run_rate
+from app.simulator.engine import SQUADS, run_rate
 
 log = logging.getLogger(__name__)
 UNAVAILABLE = "That information isn't available from the current match data."
@@ -36,14 +36,44 @@ PATTERNS = [
 OUT_OF_SCOPE = r"career|ipl|world cup|yesterday|last (match|game|season|year)|average|record"
 
 
+# Questions this data cannot settle, even if they mention runs or wickets.
+UNSUPPORTED = r"partnership|strike rate|economy|powerplay|\btoss\b|\bover \d+|\bextras\b"
+# "How many runs has <someone> scored", where <someone> is not the team or a known player.
+UNKNOWN_PERSON = (r"(runs|wickets) (has|have|did) (?!been\b|the\b|they\b|we\b|fallen\b|"
+                  r"madurai|meteors|coastal|kings)[\w'.]+.*\b(scor|made|make|hit|tak|got|get)")
+
+
+def player_in(question: str) -> str | None:
+    q = question.lower()
+    for name in (n for squad in SQUADS.values() for n in squad):
+        surname = name.split()[-1].lower()
+        if name.lower() in q or re.search(rf"\b{re.escape(surname)}\b", q):
+            return name
+    return None
+
+
 def intent_of(question: str) -> str | None:
     q = question.lower()
-    if re.search(OUT_OF_SCOPE, q):
+    if re.search(OUT_OF_SCOPE, q) or re.search(UNSUPPORTED, q):
+        return None
+    if player_in(q):
+        if re.search(r"wicket|bowl|conceded|figures", q):
+            return "player_bowling"
+        if re.search(r"run|scor|\bfours?\b|\bsix(es)?\b|balls|\bout\b|bat", q):
+            return "player_batting"
+        return None
+    if re.search(r"most wickets|top wicket|best bowler|leading wicket", q):
+        return "top_bowler"
+    if re.search(r"(most|top).*(six|four|boundar)", q):
+        return None
+    if re.search(r"\bsix(es)?\b|\bfours?\b|boundar", q):
+        return "boundaries"
+    if re.search(UNKNOWN_PERSON, q):
         return None
     return next((name for name, pattern in PATTERNS if re.search(pattern, q)), None)
 
 
-def answer_from_database(db: Session, match: Match, intent: str) -> str:
+def answer_from_database(db: Session, match: Match, intent: str, player: str | None = None) -> str:
     rows = db.scalars(select(Innings).where(
         Innings.match_id == match.id, Innings.game_no == match.current_game
     ).order_by(Innings.innings_no)).all()
@@ -53,6 +83,31 @@ def answer_from_database(db: Session, match: Match, intent: str) -> str:
     card = innings_card(db, live)
     team, score = card["batting_team"], f"{card['runs']}/{card['wickets']} after {card['overs']} overs"
 
+    if intent in ("player_batting", "player_bowling", "top_bowler"):
+        cards = [innings_card(db, r) for r in rows]
+        if intent == "player_batting":
+            found = next((b for c in cards for b in c["batters"] if b["name"] == player), None)
+            if not found:
+                return f"{player} has not batted in this game yet."
+            how = f"was out {found['out'].replace('_', ' ')}" if found["out"] else "is not out"
+            return (f"{player} has {found['runs']} runs from {found['balls']} balls in this game "
+                    f"({found['fours']} fours, {found['sixes']} sixes) and {how}.")
+        bowled = [b for c in cards for b in c["bowlers"]]
+        if intent == "player_bowling":
+            found = next((b for b in bowled if b["name"] == player), None)
+            if not found:
+                return f"{player} has not bowled in this game yet."
+            return (f"{player} has {found['wickets']} wickets for {found['runs']} runs "
+                    f"from {found['overs']} overs in this game.")
+        best = max((b["wickets"] for b in bowled), default=0)
+        if not best:
+            return "No bowler has taken a wicket yet in this game."
+        leaders = ", ".join(b["name"] for b in bowled if b["wickets"] == best)
+        return f"Most wickets in this game: {leaders} with {best}."
+    if intent == "boundaries":
+        fours = sum(b["fours"] for b in card["batters"])
+        sixes = sum(b["sixes"] for b in card["batters"])
+        return f"{team} have hit {fours} fours and {sixes} sixes in this innings."
     if intent == "score":
         return f"{team} have {score}."
     if intent == "wickets":
@@ -98,7 +153,7 @@ def ask(db: Session, match: Match, question: str) -> str:
     intent = intent_of(question)
     if intent is None:
         return UNAVAILABLE
-    fact = answer_from_database(db, match, intent)
+    fact = answer_from_database(db, match, intent, player_in(question))
     if fact == UNAVAILABLE:
         return fact
     db.rollback()  # do not hold a database transaction while waiting for the AI

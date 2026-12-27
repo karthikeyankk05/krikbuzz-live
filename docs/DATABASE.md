@@ -15,3 +15,5 @@ All tables have `created_at` and `updated_at` (timestamptz). IDs are UUID unless
 
 `matches.id` is text because the contract requires the id `demo`.
 Leaderboard = SUM(points) over prediction_scores joined to predictions; no separate table to drift.
+
+Migration 0002 adds `innings_summaries` (unique per innings) and `push_subscriptions` (unique endpoint).

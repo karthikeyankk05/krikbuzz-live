@@ -28,7 +28,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 beforeEach(() => {
   FakeSocket.instances = []
   vi.stubGlobal('WebSocket', FakeSocket)
-  stubFetch((path) => json(path.endsWith('/chat') ? { messages: [] } : path.endsWith('/leaderboard') ? { leaderboard: [] } : card))
+  stubFetch((path) => json(path.endsWith('/chat') ? { messages: [] } : path.endsWith('/leaderboard') ? { leaderboard: [] } : path.endsWith('/summaries') ? { summaries: [] } : card))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.pushState({}, '', '/') })
 

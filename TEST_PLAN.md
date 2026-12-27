@@ -18,3 +18,7 @@ latency p50 12 ms, p95 17 ms, max 19 ms. Local numbers say nothing about interne
 
 Not covered: real Gemini behaviour, a deployed environment, Neon, most frontend components,
 tablet layout, and concurrent prediction requests (protected by a row lock and unique constraint).
+
+Added: test_features.py (player questions, summaries, push rules, Redis; set TEST_REDIS_URL).
+Checked in a local browser: summary, voice button shown, offline reload. Not checked: real push
+delivery, microphone input, installing on a phone.

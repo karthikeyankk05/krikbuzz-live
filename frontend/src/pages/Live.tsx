@@ -1,5 +1,5 @@
 import { AskPanel, Chat, Leaderboard, PredictionPanel } from '../components/fan'
-import { Commentary, Players, RecentBalls, ScoreHeader, useScorecard } from '../components/match'
+import { Commentary, InningsSummary, Players, RecentBalls, ScoreHeader, useScorecard } from '../components/match'
 
 export default function Live() {
   const { data } = useScorecard()
@@ -9,6 +9,7 @@ export default function Live() {
         <ScoreHeader />
         <RecentBalls />
         {data?.current && <Players card={data.current} />}
+        <InningsSummary />
         <Commentary limit={12} />
       </div>
       <div className="min-w-0 space-y-4">

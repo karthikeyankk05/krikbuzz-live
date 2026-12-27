@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Radio } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -8,6 +9,18 @@ const LINKS = [
   ['/live', 'Live'], ['/commentary', 'Commentary'], ['/predictions', 'Predictions'],
   ['/leaderboard', 'Leaderboard'], ['/chat', 'Chat'], ['/ask', 'Ask'],
 ]
+
+function onConnectivity(changed: () => void) {
+  window.addEventListener('online', changed)
+  window.addEventListener('offline', changed)
+  return () => { window.removeEventListener('online', changed); window.removeEventListener('offline', changed) }
+}
+
+function OfflineBanner() {
+  const online = useSyncExternalStore(onConnectivity, () => navigator.onLine)
+  if (online) return null
+  return <p role="status" className="bg-amber-500/15 px-4 py-2 text-center text-sm text-amber-300">You are offline. Scores shown are the last ones saved on this device.</p>
+}
 
 export default function AppLayout() {
   const { user, signOut } = useAuth()
@@ -28,6 +41,7 @@ export default function AppLayout() {
           ))}
         </nav>
       </header>
+      <OfflineBanner />
       <main className="mx-auto max-w-6xl px-4 py-5"><Outlet /></main>
     </div>
   )

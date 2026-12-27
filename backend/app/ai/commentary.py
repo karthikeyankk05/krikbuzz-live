@@ -1,4 +1,7 @@
-"""Writes commentary after the ball is saved; it never delays scoring or broadcasting."""
+"""Every ball gets a template line when it is saved; AI lines replace them in batches.
+
+This runs after the ball is committed, so it never delays scoring or broadcasting.
+"""
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
@@ -7,16 +10,16 @@ from sqlalchemy import func, select
 
 from app.ai import gemini
 from app.ai.grounding import numbers_are_grounded
+from app.ai.pacer import Pacer
 from app.core.config import get_settings
 from app.database.connection import get_session_factory
 from app.models import AICommentary, Ball
-from app.websocket.hub import hub
+from app.websocket import bus
 
 log = logging.getLogger(__name__)
-BATCH = 12
+BATCH = 120
 MIN_BATCH = 6
-MAX_WAIT = timedelta(seconds=20)
-STALE = timedelta(minutes=2)
+EXPIRE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 
 INSTRUCTION = (
@@ -26,7 +29,7 @@ INSTRUCTION = (
     'Reply with a JSON array: [{"seq": number, "text": "..."}]'
 )
 
-_budget = {"day": None, "used": 0}
+pacer = Pacer()
 
 
 def facts(ball: Ball) -> dict:
@@ -50,60 +53,52 @@ def template(ball: Ball) -> str:
     return f"{ball.batter} takes {ball.runs_bat} off {ball.bowler}."
 
 
-def _use_budget() -> bool:
-    today = datetime.now(timezone.utc).date()
-    if _budget["day"] != today:
-        _budget.update(day=today, used=0)
-    if _budget["used"] >= get_settings().ai_daily_commentary_budget:
-        return False
-    _budget["used"] += 1
-    return True
+def _keep_template(row: AICommentary, ball: Ball) -> None:
+    row.text, row.source, row.status = row.text or template(ball), "template", "done"
 
 
 def process_batch() -> list[dict]:
-    """One round of work. Returns the messages to broadcast."""
+    """One round of work. Returns the upgraded lines to broadcast."""
+    settings = get_settings()
     now = datetime.now(timezone.utc)
-    done: list[tuple[AICommentary, Ball]] = []
-
-    def finish(row: AICommentary, ball: Ball, text: str, source: str) -> None:
-        row.text, row.source, row.status = text[:300], source, "done"
-        done.append((row, ball))
-
+    upgraded: list[tuple[AICommentary, Ball]] = []
     with get_session_factory()() as db:
-        # Old backlog gets templates at once, so the queue never grows without limit.
         base = (select(AICommentary, Ball).join(Ball, Ball.id == AICommentary.ball_id)
                 .where(AICommentary.status == "pending")
                 .with_for_update(of=AICommentary, skip_locked=True))
-        for row, ball in db.execute(base.where(AICommentary.created_at < now - STALE).limit(200)):
-            finish(row, ball, template(ball), "template")
+        # Without a key, or when far behind, the template line is final.
+        old = base if not settings.gemini_api_key else base.where(AICommentary.created_at < now - EXPIRE)
+        for row, ball in db.execute(old.limit(500)):
+            _keep_template(row, ball)
+        db.flush()
 
-        rows = [r for r in db.execute(
-            base.where(AICommentary.next_attempt_at <= func.now()).order_by(Ball.seq).limit(BATCH))
-            if r[0].status == "pending"]
-        ready = rows and (len(rows) >= MIN_BATCH or rows[0][0].created_at <= now - MAX_WAIT)
-        if ready or (rows and not get_settings().gemini_api_key):
-            lines, retry = {}, False
-            if get_settings().gemini_api_key and _use_budget():
+        if settings.gemini_api_key and pacer.ready(settings.ai_daily_commentary_budget):
+            rows = db.execute(base.where(AICommentary.next_attempt_at <= func.now())
+                              .order_by(Ball.seq).limit(BATCH)).all()
+            if len(rows) >= MIN_BATCH:
+                pacer.used()
+                lines, retry = {}, False
                 try:
                     reply = gemini.generate_json(
-                        INSTRUCTION, {"deliveries": [facts(b) for _, b in rows]}, timeout=20)
+                        INSTRUCTION, {"deliveries": [facts(b) for _, b in rows]}, timeout=60)
                     lines = {item["seq"]: item["text"] for item in reply}
                 except gemini.AIError as error:
                     log.warning("commentary: %s", error)
                     retry = error.retryable
                 except (KeyError, TypeError):
                     retry = True
-            for row, ball in rows:
-                text = lines.get(ball.seq)
-                if isinstance(text, str) and text.strip() and numbers_are_grounded(text, facts(ball)):
-                    finish(row, ball, text.strip(), "gemini")
-                elif retry and row.attempts + 1 < MAX_ATTEMPTS:
-                    row.attempts += 1
-                    row.next_attempt_at = now + timedelta(seconds=10 * 2 ** row.attempts)
-                else:
-                    finish(row, ball, template(ball), "template")
+                for row, ball in rows:
+                    text = lines.get(ball.seq)
+                    if isinstance(text, str) and text.strip() and numbers_are_grounded(text, facts(ball)):
+                        row.text, row.source, row.status = text.strip()[:300], "gemini", "done"
+                        upgraded.append((row, ball))
+                    elif retry and row.attempts + 1 < MAX_ATTEMPTS:
+                        row.attempts += 1
+                        row.next_attempt_at = now + timedelta(seconds=10 * 2 ** row.attempts)
+                    else:
+                        _keep_template(row, ball)
         messages = [{"type": "commentary", "seq": b.seq, "text": r.text, "source": r.source,
-                     "match_id": b.match_id} for r, b in done]
+                     "match_id": b.match_id} for r, b in upgraded]
         db.commit()
     return messages
 
@@ -112,7 +107,7 @@ async def run() -> None:
     while True:
         try:
             for message in await asyncio.to_thread(process_batch):
-                hub.publish(message.pop("match_id"), message)
+                await asyncio.to_thread(bus.publish, message.pop("match_id"), message)
         except Exception:
             log.exception("commentary worker failed; retrying")
         await asyncio.sleep(3)

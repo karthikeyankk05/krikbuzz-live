@@ -6,6 +6,7 @@ import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useLive } from '../contexts/LiveContext'
 import { useScorecard } from './match'
+import { MicButton, speak } from './voice'
 import { button, Card, Empty, ErrorNote, input, Loading } from './ui'
 
 function SignInHint({ to }: { to: string }) {
@@ -138,11 +139,13 @@ export function AskPanel() {
             ))}
           </div>
           <form onSubmit={submit} className="flex gap-2">
+            {/* Spoken questions get a spoken answer. */}
+            <MicButton onText={(said) => { setQuestion(said); ask.mutate(said, { onSuccess: (r) => speak(r.answer) }) }} />
             <input aria-label="Question" className={input} maxLength={300} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="How many wickets have fallen?" />
             <button className={button} disabled={ask.isPending || !question.trim()}>Ask</button>
           </form>
           {ask.isPending && <Loading label="Checking the scorebook…" />}
-          {ask.data && !ask.isPending && <p className="mt-3 rounded-xl bg-slate-950 p-3 text-sm">{ask.data.answer}</p>}
+          {ask.data && !ask.isPending && <p aria-live="polite" className="mt-3 rounded-xl bg-slate-950 p-3 text-sm">{ask.data.answer}</p>}
           {ask.error && <div className="mt-3"><ErrorNote error={ask.error} /></div>}
         </>
       )}

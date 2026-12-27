@@ -8,9 +8,9 @@ from app.database.connection import get_db
 from app.models import Match, User
 from app.routers.deps import current_user, existing_match, require_admin
 from app.schemas.api import AskIn, ChatIn, PredictionIn, SimulateIn
-from app.services import chat, matches, predictions
+from app.services import chat, matches, predictions, push
 from app.services.scoring import play_ball
-from app.websocket.hub import hub
+from app.websocket import bus
 
 router = APIRouter(prefix="/api/matches")
 
@@ -25,6 +25,11 @@ def list_matches(db: Session = Depends(get_db)):
 @router.get("/{id}")
 def scorecard(match: Match = Depends(existing_match), db: Session = Depends(get_db)):
     return matches.snapshot(db, match)
+
+
+@router.get("/{id}/summaries")
+def summaries(match: Match = Depends(existing_match), db: Session = Depends(get_db)):
+    return {"summaries": matches.summaries(db, match.id)}
 
 
 @router.get("/{id}/balls")
@@ -60,7 +65,7 @@ def post_chat(body: ChatIn, match: Match = Depends(existing_match),
               user: User = Depends(current_user), db: Session = Depends(get_db)):
     match_id = match.id
     message = chat.post(db, match_id, user, body.text)
-    hub.publish_threadsafe(match_id, {"type": "chat", "message": message})
+    bus.publish(match_id, {"type": "chat", "message": message})
     return message
 
 
@@ -79,5 +84,6 @@ def simulate(body: SimulateIn | None = None, match: Match = Depends(existing_mat
     for _ in range((body or SimulateIn()).count):
         ball = play_ball(db, match_id)
         first = first or ball.seq
-    hub.notify()
+        push.notify_wicket(ball)
+    bus.wake()
     return {"balls": matches.balls_since(db, match_id, first - 1)}

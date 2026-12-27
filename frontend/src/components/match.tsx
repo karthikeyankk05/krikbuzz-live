@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../services/api'
 import { useLive } from '../contexts/LiveContext'
+import { WicketAlerts } from './alerts'
 import { ballMark } from '../utils/feed'
 import type { Ball, InningsCard } from '../types'
 import { Card, Empty, ErrorNote, LiveBadge, Loading, TeamLogo } from './ui'
 
 export function useScorecard() {
   // The slow interval is only a safety net; live updates come from the WebSocket.
-  return useQuery({ queryKey: ['scorecard'], queryFn: api.scorecard, refetchInterval: 30000 })
+  // 'always': also run while offline, so the service worker can answer from its saved copy.
+  return useQuery({ queryKey: ['scorecard'], queryFn: api.scorecard, refetchInterval: 30000, networkMode: 'always' })
 }
 
 export function ScoreHeader() {
@@ -21,6 +23,7 @@ export function ScoreHeader() {
     <Card>
       <div className="mb-3 flex items-center justify-between">
         <LiveBadge status={status} />
+        <WicketAlerts />
         <span className="text-xs text-slate-500">Demo T20 · Game {data.game} · Innings {current.innings}</span>
       </div>
       <div className="flex items-center gap-3">
@@ -118,6 +121,23 @@ export function Commentary({ limit }: { limit?: number }) {
           ))}
         </ul>
       )}
+    </Card>
+  )
+}
+
+export function InningsSummary() {
+  const { data } = useQuery({ queryKey: ['summaries'], queryFn: api.summaries, refetchInterval: 60000, networkMode: 'always' })
+  const latest = data?.summaries[0]
+  if (!latest) return null
+  return (
+    <Card title="Innings summary">
+      <p className="mb-2 text-sm font-semibold">
+        Game {latest.game}, innings {latest.innings}: {latest.batting_team} {latest.runs}/{latest.wickets} ({latest.overs})
+        {latest.source === 'gemini' && <span className="ml-2 rounded bg-emerald-500/20 px-1 text-[10px] text-emerald-300">AI</span>}
+      </p>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-300">
+        {latest.highlights.map((h) => <li key={h}>{h}</li>)}
+      </ul>
     </Card>
   )
 }

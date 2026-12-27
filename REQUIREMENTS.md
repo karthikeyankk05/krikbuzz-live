@@ -12,5 +12,5 @@
 - [ ] P11 Deploy to Render, Vercel, Neon (files ready; 50-client load test passed locally only)
 - [ ] Live Gemini check with a real key
 - [x] P12 README, screenshots, troubleshooting
-- [ ] Optional: Redis Pub/Sub
-- [ ] Bonus (only after all above): push, PWA, offline scorecard, voice, innings summary
+- [x] Redis Pub/Sub (tested locally)
+- [x] Innings summary, push, PWA with offline scorecard, voice (push delivery and voice input not verified on real devices)

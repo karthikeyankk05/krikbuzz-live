@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func,
+    JSON, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -51,6 +51,27 @@ class ChatMessage(UUIDKey, Timestamps, Base):
     match_id: Mapped[str] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     text: Mapped[str] = mapped_column(String(280))
+
+
+class InningsSummary(UUIDKey, Timestamps, Base):
+    __tablename__ = "innings_summaries"
+    __table_args__ = (CheckConstraint("source IN ('gemini', 'template')", name="source"),)
+
+    innings_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("innings.id", ondelete="CASCADE"), unique=True
+    )
+    highlights: Mapped[list] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(10))
+
+
+class PushSubscription(UUIDKey, Timestamps, Base):
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (Index(None, "user_id"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
 
 
 class AICommentary(UUIDKey, Timestamps, Base):

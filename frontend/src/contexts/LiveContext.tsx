@@ -48,6 +48,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           const card = await api.scorecard()
           if (stopped) return
           lastSeq = Math.max(0, card.last_seq - HISTORY)
+          // Shows the last saved deliveries even when offline (served by the service worker).
+          setBalls((old) => mergeBalls(old, card.recent_balls))
         }
         const history = await api.chat()
         if (stopped) return
@@ -74,6 +76,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         } else if (message.type === 'commentary') {
           setBalls((old) => old.map((b) => b.seq === message.seq
             ? { ...b, commentary: message.text, commentary_source: message.source } : b))
+        } else if (message.type === 'summary') {
+          queryClient.invalidateQueries({ queryKey: ['summaries'] })
         } else if (message.type === 'chat') {
           addMessage(message.message)
         }

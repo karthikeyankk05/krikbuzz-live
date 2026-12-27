@@ -2,7 +2,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AICommentary, Ball, Innings, Match
+from app.models import AICommentary, Ball, Innings, InningsSummary, Match
 from app.simulator.engine import overs_text, run_rate
 
 BALL_FIELDS = (
@@ -102,3 +102,14 @@ def snapshot(db: Session, match: Match) -> dict:
         "innings": cards, "previous_result": _result(db, match),
         "recent_balls": recent_balls(db, match.id, 30),
     }
+
+
+def summaries(db: Session, match_id: str) -> list[dict]:
+    rows = db.execute(
+        select(InningsSummary, Innings).join(Innings, Innings.id == InningsSummary.innings_id)
+        .where(Innings.match_id == match_id)
+        .order_by(Innings.game_no.desc(), Innings.innings_no.desc()).limit(2)
+    ).all()
+    return [{"game": i.game_no, "innings": i.innings_no, "batting_team": i.batting_team,
+             "runs": i.runs, "wickets": i.wickets, "overs": overs_text(i.legal_balls),
+             "highlights": s.highlights, "source": s.source} for s, i in rows]

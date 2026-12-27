@@ -22,7 +22,14 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
-    ai_daily_commentary_budget: int = 400  # Gemini requests per day spent on commentary
+    # Gemini requests per day. They are spread evenly, so AI text lasts the whole day.
+    ai_daily_commentary_budget: int = 300
+    ai_daily_summary_budget: int = 100
+
+    redis_url: str = ""  # optional: needed only when running two or more instances
+    vapid_public_key: str = ""   # both VAPID keys enable wicket notifications
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:admin@example.com"
 
     @field_validator("database_url", "direct_database_url")
     @classmethod

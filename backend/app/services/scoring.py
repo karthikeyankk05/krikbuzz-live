@@ -5,6 +5,7 @@ from dataclasses import asdict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.commentary import template
 from app.models import AICommentary, Ball, Innings, Match
 from app.services.predictions import score_over
 from app.simulator import engine
@@ -74,7 +75,7 @@ def play_ball(db: Session, match_id: str, outcome: engine.Outcome | None = None,
     )
     db.add(ball)
     db.flush()
-    db.add(AICommentary(ball_id=ball.id))
+    db.add(AICommentary(ball_id=ball.id, text=template(ball), source="template"))
 
     for field in ("runs", "wickets", "legal_balls", "striker", "non_striker", "bowler", "free_hit"):
         setattr(innings, field, getattr(after, field))

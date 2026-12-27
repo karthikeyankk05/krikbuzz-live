@@ -6,8 +6,9 @@ from sqlalchemy import create_engine, pool, text
 
 from app.core.config import Settings
 from app.database.connection import get_session_factory
+from app.services import push
 from app.services.scoring import play_ball
-from app.websocket.hub import hub
+from app.websocket import bus
 
 log = logging.getLogger(__name__)
 LOCK_KEY = 728_311
@@ -15,8 +16,9 @@ LOCK_KEY = 728_311
 
 def _tick() -> None:
     with get_session_factory()() as db:
-        play_ball(db, "demo")
-    hub.notify()
+        ball = play_ball(db, "demo")
+    bus.wake()
+    push.notify_wicket(ball)
 
 
 async def run(settings: Settings) -> None:

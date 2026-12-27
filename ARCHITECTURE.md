@@ -55,13 +55,18 @@ exact 10, adjacent 3, otherwise 0.
   User text is treated as data, not instructions.
 
 ## Two instances
-Balls work without Redis: each instance reads committed balls (woken locally, or polling every
-0.5 s) and serves only its own sockets, so no client receives a ball twice. The advisory lock keeps
-one simulator. In a local two-instance run, the non-leader's p95 latency was 249 ms.
+Balls: each instance reads committed balls from PostgreSQL and serves only its own sockets, so no
+fan gets a ball twice and a lost Redis message cannot lose a ball. With `REDIS_URL` set, Redis
+pub/sub wakes the other instances and carries chat, commentary and summary messages, and rate
+limits are shared. One advisory lock keeps a single simulator, which also sends notifications.
 
-Not yet shared between instances: live chat and commentary messages, and rate-limit counters.
-Redis Pub/Sub and Redis counters would be needed before running two instances in production.
-The commentary workers skip rows locked by each other.
+## Features added after the core
+- Every ball gets a template line at once; AI lines replace them in batches. Requests are spread
+  over the day, so an AI line can arrive several minutes after its ball.
+- Innings summaries: facts are computed from stored balls; AI text containing other numbers is rejected.
+- Offline: a service worker saves the app and public match data only, never logged-in data.
+- Push: only known browser push services are accepted as endpoints; at most one alert a minute.
+- Voice uses the browser's speech recognition (not available in every browser).
 
 ## Current bottlenecks
 One process does REST, sockets, simulation and AI. The hub caps connections at 1,000 (not load
